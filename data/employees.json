@@ -1,0 +1,16 @@
+[
+  {
+    "id": 1,
+    "name": "Lê Văn C",
+    "phone": "0911111111",
+    "position": "Nhân viên bán",
+    "created_date": "2026-04-21T23:58:34.701942"
+  },
+  {
+    "id": 2,
+    "name": "Phạm Thị D",
+    "phone": "0922222222",
+    "position": "Quản lý kho",
+    "created_date": "2026-04-21T23:58:34.701943"
+  }
+]

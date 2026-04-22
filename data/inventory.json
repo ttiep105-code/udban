@@ -1,0 +1,30 @@
+[
+  {
+    "id": 1,
+    "product_id": 1,
+    "quantity": 50,
+    "entry_date": "2026-04-21",
+    "expiry_date": "2026-05-21"
+  },
+  {
+    "id": 2,
+    "product_id": 2,
+    "quantity": 100,
+    "entry_date": "2026-04-21",
+    "expiry_date": "2026-06-20"
+  },
+  {
+    "id": 3,
+    "product_id": 3,
+    "quantity": 75,
+    "entry_date": "2026-04-21",
+    "expiry_date": "2026-07-20"
+  },
+  {
+    "id": 4,
+    "product_id": 4,
+    "quantity": 200,
+    "entry_date": "2026-04-21",
+    "expiry_date": "2026-06-05"
+  }
+]

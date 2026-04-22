@@ -1,0 +1,18 @@
+[
+  {
+    "id": 1,
+    "name": "Nguyễn Văn A",
+    "phone": "0912345678",
+    "points": 250,
+    "total_spent": 250000,
+    "created_date": "2026-04-21T23:58:34.701939"
+  },
+  {
+    "id": 2,
+    "name": "Trần Thị B",
+    "phone": "0987654321",
+    "points": 100,
+    "total_spent": 100000,
+    "created_date": "2026-04-21T23:58:34.701941"
+  }
+]

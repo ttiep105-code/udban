@@ -1,0 +1,27 @@
+# Môi trường ảo Python
+.venv/
+venv/
+env/
+ENV/
+env.bak/
+venv.bak/
+
+# File cache của Python
+__pycache__/
+*.py[cod]
+*$py.class
+
+# IDE (VSCode, PyCharm, v.v.)
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# File cấu hình / môi trường ảo Antigravity
+.antigravityignore
+.gemini/
+
+# Thư mục dữ liệu tuỳ chọn (nếu bạn không muốn đẩy dữ liệu local lên)
+# data/
+# Nếu bạn lưu ảnh tải lên
+# resource/images/

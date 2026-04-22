@@ -1,0 +1,60 @@
+[
+  {
+    "id": 1,
+    "name": "Trà sữa Đài Loan",
+    "category": 1,
+    "buy_price": 12000,
+    "sell_price": 25000,
+    "expiry_date": "2026-05-21",
+    "is_combo": false,
+    "combo_items": [],
+    "created_date": "2026-04-21T23:58:34.701892"
+  },
+  {
+    "id": 2,
+    "name": "Bánh tráng nước mắm",
+    "category": 2,
+    "buy_price": 8000,
+    "sell_price": 15000,
+    "expiry_date": "2026-06-20",
+    "is_combo": false,
+    "combo_items": [],
+    "created_date": "2026-04-21T23:58:34.701905"
+  },
+  {
+    "id": 3,
+    "name": "Snack khoai tây",
+    "category": 4,
+    "buy_price": 5000,
+    "sell_price": 12000,
+    "expiry_date": "2026-07-20",
+    "is_combo": false,
+    "combo_items": [],
+    "created_date": "2026-04-21T23:58:34.701910"
+  },
+  {
+    "id": 4,
+    "name": "Topping boba",
+    "category": 5,
+    "buy_price": 3000,
+    "sell_price": 8000,
+    "expiry_date": "2026-06-05",
+    "is_combo": false,
+    "combo_items": [],
+    "created_date": "2026-04-21T23:58:34.701914"
+  },
+  {
+    "id": 5,
+    "name": "Combo trà sữa + bánh tráng",
+    "category": 3,
+    "buy_price": 20000,
+    "sell_price": 38000,
+    "expiry_date": "2026-05-21",
+    "is_combo": true,
+    "combo_items": [
+      1,
+      2
+    ],
+    "created_date": "2026-04-21T23:58:34.701918"
+  }
+]

@@ -1,0 +1,18 @@
+#btnLogout {
+    background-color: #ff6b6b;
+    color: white;
+    padding: 5px;
+    font-weight: bold;
+}
+
+#lblTotal {
+    color: #d63031;
+}
+
+#btnCheckout {
+    background-color: #00b894;
+    color: white;
+    padding: 10px;
+    font-weight: bold;
+    font-size: 14px;
+}

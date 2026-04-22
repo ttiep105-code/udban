@@ -1,0 +1,73 @@
+QWidget {
+    background-color: #f8f9fa;
+    font-family: 'Segoe UI', Arial, sans-serif;
+    font-size: 14px;
+    color: #333333;
+}
+
+#header {
+    background: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0 #ff6b6b, stop:1 #feca57);
+    border-bottom-left-radius: 20px;
+    border-bottom-right-radius: 20px;
+}
+
+#mainTitle {
+    font-size: 26px;
+    font-weight: bold;
+    color: white;
+    margin-top: 20px;
+}
+
+#subTitle {
+    font-size: 16px;
+    color: #fffaf0;
+    margin-bottom: 20px;
+}
+
+#formTitle {
+    font-size: 22px;
+    font-weight: 700;
+    color: #2d3436;
+}
+
+QLineEdit {
+    padding: 12px 15px;
+    border: 2px solid #dfe6e9;
+    border-radius: 8px;
+    background-color: white;
+    font-size: 14px;
+}
+
+QLineEdit:focus {
+    border-color: #ff6b6b;
+}
+
+#primaryButton {
+    background-color: #ff6b6b;
+    color: white;
+    font-weight: bold;
+    font-size: 15px;
+    padding: 12px;
+    border-radius: 8px;
+    border: none;
+}
+
+#primaryButton:hover {
+    background-color: #ff5252;
+}
+
+#primaryButton:pressed {
+    background-color: #ee5253;
+}
+
+#linkButton {
+    background-color: transparent;
+    color: #576574;
+    font-size: 14px;
+    border: none;
+}
+
+#linkButton:hover {
+    color: #ff6b6b;
+    text-decoration: underline;
+}

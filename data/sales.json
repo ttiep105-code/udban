@@ -1,0 +1,23 @@
+[
+  {
+    "id": 1,
+    "sale_date": "2026-04-20T23:58:34.701944",
+    "items": [
+      {
+        "product_id": 1,
+        "quantity": 2,
+        "price": 25000
+      },
+      {
+        "product_id": 2,
+        "quantity": 1,
+        "price": 15000
+      }
+    ],
+    "customer_id": 1,
+    "employee_id": 1,
+    "discount": 0,
+    "points_used": 0,
+    "total_amount": 65000
+  }
+]
