@@ -7,7 +7,7 @@ from utils.mysql_db import db
 class Product:
     """Lớp đại diện cho một sản phẩm"""
 
-    def __init__(self, id, name, category, buy_price, sell_price, expiry_date, is_combo=False, combo_items=None):
+    def __init__(self, id, name, category, buy_price, sell_price, expiry_date, is_combo=False, combo_items=None, image_path=None):
         self.id = id
         self.name = name
         self.category = category  # ID danh mục
@@ -16,6 +16,7 @@ class Product:
         self.expiry_date = expiry_date  # Ngày hết hạn (format: YYYY-MM-DD)
         self.is_combo = is_combo
         self.combo_items = combo_items or []  # Danh sách ID sản phẩm trong combo
+        self.image_path = image_path
         self.created_date = datetime.now().isoformat()
 
     def to_dict(self):
@@ -29,6 +30,7 @@ class Product:
             'expiry_date': self.expiry_date,
             'is_combo': self.is_combo,
             'combo_items': self.combo_items,
+            'image_path': self.image_path,
             'created_date': self.created_date
         }
 
@@ -43,7 +45,8 @@ class Product:
             sell_price=data['sell_price'],
             expiry_date=data['expiry_date'],
             is_combo=data.get('is_combo', False),
-            combo_items=data.get('combo_items', [])
+            combo_items=data.get('combo_items', []),
+            image_path=data.get('image_path')
         )
 
 
@@ -91,13 +94,13 @@ class ProductRepository:
     def add(product):
         """Thêm sản phẩm mới"""
         query = """
-        INSERT INTO products (name, category, buy_price, sell_price, expiry_date, is_combo, combo_items, created_date)
-        VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
+        INSERT INTO products (name, category, buy_price, sell_price, expiry_date, is_combo, combo_items, image_path, created_date)
+        VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)
         """
         import json
         combo_json = json.dumps(product.combo_items) if product.combo_items else "[]"
         params = (product.name, str(product.category), product.buy_price, product.sell_price, 
-                  product.expiry_date, product.is_combo, combo_json, product.created_date)
+                  product.expiry_date, product.is_combo, combo_json, product.image_path, product.created_date)
         db.execute_query(query, params)
         # Để lấy ID vừa thêm, ta tìm ID lớn nhất.
         res = db.fetch_all("SELECT LAST_INSERT_ID() as id")
@@ -110,13 +113,13 @@ class ProductRepository:
         """Cập nhật sản phẩm"""
         query = """
         UPDATE products 
-        SET name=%s, category=%s, buy_price=%s, sell_price=%s, expiry_date=%s, is_combo=%s, combo_items=%s
+        SET name=%s, category=%s, buy_price=%s, sell_price=%s, expiry_date=%s, is_combo=%s, combo_items=%s, image_path=%s
         WHERE id=%s
         """
         import json
         combo_json = json.dumps(product.combo_items) if product.combo_items else "[]"
         params = (product.name, str(product.category), product.buy_price, product.sell_price, 
-                  product.expiry_date, product.is_combo, combo_json, product.id)
+                  product.expiry_date, product.is_combo, combo_json, product.image_path, product.id)
         db.execute_query(query, params)
 
     @staticmethod

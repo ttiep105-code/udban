@@ -1,15 +1,5 @@
 """Các hằng số chung cho ứng dụng"""
 
-# Phân loại sản phẩm
-CATEGORIES = {
-    1: "Đồ uống",
-    2: "Đồ khô",
-    3: "Bánh/Bánh tráng",
-    4: "Snack",
-    5: "Topping",
-    6: "Khác"
-}
-
 # Thư mục lưu dữ liệu
 DATA_FOLDER = "data"
 PRODUCTS_FILE = f"{DATA_FOLDER}/products.json"

@@ -9,20 +9,21 @@ from PySide6.QtWidgets import (
     QDialog, QFormLayout, QTextEdit, QDialogButtonBox, QStatusBar,
     QHeaderView, QInputDialog, QFileDialog
 )
-from PySide6.QtCore import Qt, QDate
-from PySide6.QtGui import QIcon, QFont
+from PySide6.QtCore import Qt, QDate, Signal
+from PySide6.QtGui import QIcon, QFont, QColor
 
 from controllers.product_controller import ProductController
 from controllers.inventory_controller import InventoryController
 from controllers.customer_controller import CustomerController
 from controllers.sale_controller import SaleController
 from controllers.report_controller import ReportController
-from utils.constants import CATEGORIES
+from controllers.category_controller import CategoryController
 from views.store_window import StoreWindow
 
 
 class MainWindow(QMainWindow):
     """Cửa sổ chính của ứng dụng"""
+    logout_requested = Signal()
 
     def __init__(self):
         super().__init__()
@@ -37,14 +38,22 @@ class MainWindow(QMainWindow):
         layout = QVBoxLayout(main_widget)
         self.apply_styles()
 
-        # Tiêu đề
+        # Header (Tiêu đề + Đăng xuất)
+        header_layout = QHBoxLayout()
         title = QLabel("🛍️ HỆ THỐNG QUẢN LÝ BÁN ĐỒ ĂN VẶT")
         title_font = QFont()
         title_font.setPointSize(16)
         title_font.setBold(True)
         title.setFont(title_font)
         title.setAlignment(Qt.AlignCenter)
-        layout.addWidget(title)
+        header_layout.addWidget(title, 9)
+
+        btn_logout = QPushButton("👋 Đăng xuất")
+        btn_logout.setObjectName("btnLogout")
+        btn_logout.clicked.connect(self.logout)
+        header_layout.addWidget(btn_logout, 1)
+        
+        layout.addLayout(header_layout)
 
         # Tab widget
         self.tabs = QTabWidget()
@@ -54,14 +63,21 @@ class MainWindow(QMainWindow):
         self.tabs.addTab(self.create_product_tab(), "📦 Sản phẩm")
         self.tabs.addTab(self.create_inventory_tab(), "🏪 Kho hàng")
         self.tabs.addTab(self.create_customer_tab(), "👥 Khách hàng")
+        self.tabs.addTab(self.create_invoice_tab(), "🧾 Hóa đơn")
 
         self.tabs.addTab(self.create_approval_tab(), "✅ Duyệt Đơn")
+        self.tabs.addTab(self.create_category_tab(), "📁 Danh mục")
         self.tabs.addTab(self.create_report_tab(), "📊 Báo cáo")
 
         # Status bar
         self.statusBar = QStatusBar()
         self.setStatusBar(self.statusBar)
         self.statusBar.showMessage("Sẵn sàng")
+
+    def logout(self):
+        """Đăng xuất"""
+        self.logout_requested.emit()
+        self.close()
 
     def apply_styles(self):
         import os
@@ -104,6 +120,19 @@ class MainWindow(QMainWindow):
         btn_layout.addWidget(btn_delete)
         btn_layout.addStretch()
 
+        # Filter danh mục
+        filter_layout = QHBoxLayout()
+        filter_layout.addWidget(QLabel("Lọc theo danh mục:"))
+        self.admin_category_filter = QComboBox()
+        self.admin_category_filter.addItem("Tất cả", None)
+        categories = CategoryController.get_all_categories()
+        for cat in categories:
+            self.admin_category_filter.addItem(cat.name, cat.id)
+        self.admin_category_filter.currentIndexChanged.connect(self.refresh_product_table)
+        filter_layout.addWidget(self.admin_category_filter)
+        filter_layout.addStretch()
+        layout.addLayout(filter_layout)
+
         layout.addLayout(btn_layout)
 
         # Tải dữ liệu ban đầu
@@ -114,11 +143,18 @@ class MainWindow(QMainWindow):
     def refresh_product_table(self):
         """Tải lại danh sách sản phẩm"""
         products = ProductController.get_all_products()
+        
+        if hasattr(self, 'admin_category_filter'):
+            selected = self.admin_category_filter.currentData()
+            if selected:
+                products = [p for p in products if str(p.category) == str(selected)]
+
         self.product_table.setRowCount(0)
 
         for row, product in enumerate(products):
             self.product_table.insertRow(row)
-            category_name = CATEGORIES.get(product.category, "Khác")
+            category = CategoryController.get_category_by_id(product.category)
+            category_name = category.name if category else "Khác"
 
             self.product_table.setItem(row, 0, QTableWidgetItem(str(product.id)))
             self.product_table.setItem(row, 1, QTableWidgetItem(product.name))
@@ -135,27 +171,37 @@ class MainWindow(QMainWindow):
         dialog = QDialog(self)
         dialog.setWindowTitle("➕ Thêm sản phẩm mới")
         dialog.setGeometry(200, 200, 400, 300)
+        dialog.setGeometry(200, 200, 400, 350)
 
         form_layout = QFormLayout(dialog)
 
         # Input fields
         name_input = QLineEdit()
         category_combo = QComboBox()
-        for cat_id, cat_name in CATEGORIES.items():
-            category_combo.addItem(cat_name, cat_id)
+        categories = CategoryController.get_all_categories()
+        for cat in categories:
+            category_combo.addItem(cat.name, cat.id)
 
         buy_price = QDoubleSpinBox()
-        buy_price.setMaximum(999999)
+        buy_price.setMaximum(9999999)
+        buy_price.setRange(0, 9999999)
         sell_price = QDoubleSpinBox()
-        sell_price.setMaximum(999999)
+        sell_price.setMaximum(9999999)
+        sell_price.setRange(0, 9999999)
         expiry_date = QDateEdit()
         expiry_date.setDate(QDate.currentDate().addDays(30))
+
+        self.lbl_img_path = QLabel("Chưa chọn ảnh")
+        btn_select_img = QPushButton("🖼️ Chọn ảnh")
+        btn_select_img.clicked.connect(lambda: self.select_image_for_dialog(self.lbl_img_path))
 
         form_layout.addRow("Tên sản phẩm:", name_input)
         form_layout.addRow("Danh mục:", category_combo)
         form_layout.addRow("Giá nhập:", buy_price)
         form_layout.addRow("Giá bán:", sell_price)
         form_layout.addRow("Hạn sử dụng:", expiry_date)
+        form_layout.addRow("Hình ảnh:", btn_select_img)
+        form_layout.addRow("", self.lbl_img_path)
 
         # Nút
         buttons = QDialogButtonBox(
@@ -163,21 +209,22 @@ class MainWindow(QMainWindow):
         )
         buttons.accepted.connect(lambda: self.save_product(
             dialog, name_input.text(), category_combo.currentData(),
-            buy_price.value(), sell_price.value(), expiry_date.date().toString("yyyy-MM-dd")
+            buy_price.value(), sell_price.value(), expiry_date.date().toString("yyyy-MM-dd"),
+            self.lbl_img_path.text() if self.lbl_img_path.text() != "Chưa chọn ảnh" else None
         ))
         buttons.rejected.connect(dialog.reject)
         form_layout.addRow(buttons)
 
         dialog.exec()
 
-    def save_product(self, dialog, name, category, buy_price, sell_price, expiry_date):
+    def save_product(self, dialog, name, category, buy_price, sell_price, expiry_date, image_path=None):
         """Lưu sản phẩm mới"""
         if not name:
             QMessageBox.warning(self, "Lỗi", "Vui lòng nhập tên sản phẩm!")
             return
 
         success, message = ProductController.add_product(
-            name, category, buy_price, sell_price, expiry_date
+            name, category, buy_price, sell_price, expiry_date, image_path
         )
 
         if success:
@@ -209,25 +256,33 @@ class MainWindow(QMainWindow):
         # Input fields
         name_input = QLineEdit(product.name)
         category_combo = QComboBox()
-        for cat_id, cat_name in CATEGORIES.items():
-            category_combo.addItem(cat_name, cat_id)
-            if cat_id == product.category:
+        categories = CategoryController.get_all_categories()
+        for cat in categories:
+            category_combo.addItem(cat.name, cat.id)
+            if str(cat.id) == str(product.category):
                 category_combo.setCurrentIndex(category_combo.count() - 1)
 
         buy_price = QDoubleSpinBox()
+        buy_price.setRange(0, 9999999)
         buy_price.setValue(product.buy_price)
-        buy_price.setMaximum(999999)
+        
         sell_price = QDoubleSpinBox()
+        sell_price.setRange(0, 9999999)
         sell_price.setValue(product.sell_price)
-        sell_price.setMaximum(999999)
         expiry_date = QDateEdit()
         expiry_date.setDate(QDate.fromString(product.expiry_date, "yyyy-MM-dd"))
+
+        self.lbl_edit_img_path = QLabel(product.image_path if product.image_path else "Chưa chọn ảnh")
+        btn_select_img = QPushButton("🖼️ Chọn ảnh")
+        btn_select_img.clicked.connect(lambda: self.select_image_for_dialog(self.lbl_edit_img_path))
 
         form_layout.addRow("Tên sản phẩm:", name_input)
         form_layout.addRow("Danh mục:", category_combo)
         form_layout.addRow("Giá nhập:", buy_price)
         form_layout.addRow("Giá bán:", sell_price)
         form_layout.addRow("Hạn sử dụng:", expiry_date)
+        form_layout.addRow("Hình ảnh:", btn_select_img)
+        form_layout.addRow("", self.lbl_edit_img_path)
 
         # Nút
         buttons = QDialogButtonBox(
@@ -235,17 +290,18 @@ class MainWindow(QMainWindow):
         )
         buttons.accepted.connect(lambda: self.update_product(
             dialog, product_id, name_input.text(), category_combo.currentData(),
-            buy_price.value(), sell_price.value(), expiry_date.date().toString("yyyy-MM-dd")
+            buy_price.value(), sell_price.value(), expiry_date.date().toString("yyyy-MM-dd"),
+            self.lbl_edit_img_path.text() if self.lbl_edit_img_path.text() != "Chưa chọn ảnh" else None
         ))
         buttons.rejected.connect(dialog.reject)
         form_layout.addRow(buttons)
 
         dialog.exec()
 
-    def update_product(self, dialog, product_id, name, category, buy_price, sell_price, expiry_date):
+    def update_product(self, dialog, product_id, name, category, buy_price, sell_price, expiry_date, image_path=None):
         """Cập nhật sản phẩm"""
         success, message = ProductController.update_product(
-            product_id, name, category, buy_price, sell_price, expiry_date
+            product_id, name, category, buy_price, sell_price, expiry_date, image_path
         )
 
         if success:
@@ -254,6 +310,14 @@ class MainWindow(QMainWindow):
             dialog.accept()
         else:
             QMessageBox.warning(self, "Lỗi", message)
+
+    def select_image_for_dialog(self, label_target):
+        """Mở hộp thoại chọn ảnh và cập nhật label hiển thị đường dẫn"""
+        file_path, _ = QFileDialog.getOpenFileName(
+            self, "Chọn ảnh sản phẩm", "", "Images (*.png *.jpg *.jpeg *.bmp)"
+        )
+        if file_path:
+            label_target.setText(file_path)
 
     def delete_product_dialog(self):
         """Dialog xóa sản phẩm"""
@@ -301,12 +365,21 @@ class MainWindow(QMainWindow):
         btn_layout = QHBoxLayout()
         btn_refresh = QPushButton("🔄 Tải lại")
         btn_add = QPushButton("➕ Nhập hàng")
+        btn_add_product = QPushButton("📦 Thêm SP mới")
+        btn_edit = QPushButton("✏️ Sửa")
+        btn_delete = QPushButton("❌ Xóa")
 
         btn_refresh.clicked.connect(self.refresh_inventory_table)
         btn_add.clicked.connect(self.add_inventory_dialog)
+        btn_add_product.clicked.connect(self.add_product_dialog)
+        btn_edit.clicked.connect(self.edit_inventory_dialog)
+        btn_delete.clicked.connect(self.delete_inventory_action)
 
         btn_layout.addWidget(btn_refresh)
         btn_layout.addWidget(btn_add)
+        btn_layout.addWidget(btn_add_product)
+        btn_layout.addWidget(btn_edit)
+        btn_layout.addWidget(btn_delete)
         btn_layout.addStretch()
 
         layout.addLayout(btn_layout)
@@ -355,10 +428,18 @@ class MainWindow(QMainWindow):
 
         form_layout = QFormLayout(dialog)
 
-        # Input fields
-        product_combo = QComboBox()
-        for product in products:
-            product_combo.addItem(f"{product.name} (ID: {product.id})", product.id)
+        # Layout chọn sản phẩm kèm nút thêm nhanh
+        prod_layout = QHBoxLayout()
+        self.inv_product_combo = QComboBox() # Lưu thành thuộc tính để dễ refresh
+        self.refresh_inv_product_combo()
+        
+        btn_quick_add = QPushButton("+")
+        btn_quick_add.setFixedWidth(30)
+        btn_quick_add.setToolTip("Thêm sản phẩm mới")
+        btn_quick_add.clicked.connect(self.quick_add_product)
+        
+        prod_layout.addWidget(self.inv_product_combo)
+        prod_layout.addWidget(btn_quick_add)
 
         quantity = QSpinBox()
         quantity.setMaximum(999999)
@@ -370,7 +451,7 @@ class MainWindow(QMainWindow):
         expiry_date = QDateEdit()
         expiry_date.setDate(QDate.currentDate().addDays(30))
 
-        form_layout.addRow("Sản phẩm:", product_combo)
+        form_layout.addRow("Sản phẩm:", prod_layout)
         form_layout.addRow("Số lượng:", quantity)
         form_layout.addRow("Ngày nhập:", entry_date)
         form_layout.addRow("Hạn sử dụng:", expiry_date)
@@ -380,7 +461,7 @@ class MainWindow(QMainWindow):
             QDialogButtonBox.Ok | QDialogButtonBox.Cancel
         )
         buttons.accepted.connect(lambda: self.save_inventory(
-            dialog, product_combo.currentData(), quantity.value(),
+            dialog, self.inv_product_combo.currentData(), quantity.value(),
             entry_date.date().toString("yyyy-MM-dd"),
             expiry_date.date().toString("yyyy-MM-dd")
         ))
@@ -401,6 +482,105 @@ class MainWindow(QMainWindow):
             dialog.accept()
         else:
             QMessageBox.warning(self, "Lỗi", message)
+
+    def refresh_inv_product_combo(self):
+        """Làm mới danh sách sản phẩm trong combo box của inventory dialog"""
+        if hasattr(self, 'inv_product_combo'):
+            self.inv_product_combo.clear()
+            products = ProductController.get_all_products()
+            for product in products:
+                self.inv_product_combo.addItem(f"{product.name} (ID: {product.id})", product.id)
+
+    def quick_add_product(self):
+        """Thêm nhanh sản phẩm và cập nhật combo box"""
+        self.add_product_dialog()
+        self.refresh_inv_product_combo()
+
+    def edit_inventory_dialog(self):
+        """Dialog sửa mục kho"""
+        curr_row = self.inventory_table.currentRow()
+        if curr_row < 0:
+            QMessageBox.warning(self, "Lỗi", "Vui lòng chọn mục kho cần sửa!")
+            return
+
+        inventory_id = int(self.inventory_table.item(curr_row, 0).text())
+        from models.inventory import InventoryRepository
+        item = InventoryRepository.get_by_id(inventory_id)
+        if not item:
+            return
+
+        products = ProductController.get_all_products()
+        dialog = QDialog(self)
+        dialog.setWindowTitle("✏️ Sửa mục kho")
+        dialog.setGeometry(200, 200, 400, 300)
+
+        form_layout = QFormLayout(dialog)
+
+        # Input fields
+        product_combo = QComboBox()
+        for product in products:
+            product_combo.addItem(f"{product.name} (ID: {product.id})", product.id)
+            if product.id == item.product_id:
+                product_combo.setCurrentIndex(product_combo.count() - 1)
+
+        quantity = QSpinBox()
+        quantity.setMaximum(999999)
+        quantity.setValue(item.quantity)
+
+        entry_date = QDateEdit()
+        entry_date.setDate(QDate.fromString(item.entry_date, "yyyy-MM-dd"))
+
+        expiry_date = QDateEdit()
+        if item.expiry_date:
+            expiry_date.setDate(QDate.fromString(item.expiry_date, "yyyy-MM-dd"))
+        else:
+            expiry_date.setDate(QDate.currentDate().addDays(30))
+
+        form_layout.addRow("Sản phẩm:", product_combo)
+        form_layout.addRow("Số lượng:", quantity)
+        form_layout.addRow("Ngày nhập:", entry_date)
+        form_layout.addRow("Hạn sử dụng:", expiry_date)
+
+        buttons = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
+        buttons.accepted.connect(lambda: self.save_edit_inventory(
+            dialog, inventory_id, product_combo.currentData(), quantity.value(),
+            entry_date.date().toString("yyyy-MM-dd"),
+            expiry_date.date().toString("yyyy-MM-dd")
+        ))
+        buttons.rejected.connect(dialog.reject)
+        form_layout.addRow(buttons)
+
+        dialog.exec()
+
+    def save_edit_inventory(self, dialog, inventory_id, product_id, quantity, entry_date, expiry_date):
+        """Lưu sửa đổi mục kho"""
+        success, message = InventoryController.update_inventory(
+            inventory_id, product_id, quantity, entry_date, expiry_date
+        )
+        if success:
+            QMessageBox.information(self, "Thành công", message)
+            self.refresh_inventory_table()
+            dialog.accept()
+        else:
+            QMessageBox.warning(self, "Lỗi", message)
+
+    def delete_inventory_action(self):
+        """Xóa mục kho"""
+        curr_row = self.inventory_table.currentRow()
+        if curr_row < 0:
+            QMessageBox.warning(self, "Lỗi", "Vui lòng chọn mục kho cần xóa!")
+            return
+
+        inventory_id = int(self.inventory_table.item(curr_row, 0).text())
+        reply = QMessageBox.question(self, "Xác nhận", "Bạn chắc chắn muốn xóa mục kho này?", QMessageBox.Yes | QMessageBox.No)
+        
+        if reply == QMessageBox.Yes:
+            success, message = InventoryController.delete_inventory(inventory_id)
+            if success:
+                QMessageBox.information(self, "Thành công", message)
+                self.refresh_inventory_table()
+            else:
+                QMessageBox.warning(self, "Lỗi", message)
 
     def show_warnings(self):
         """Hiển thị cảnh báo"""
@@ -706,12 +886,17 @@ class MainWindow(QMainWindow):
         btn_approve.setObjectName("btnApprove")
         btn_approve.clicked.connect(self.approve_sale_action)
 
-        btn_reject = QPushButton("❌ Từ Chối")
+        self.btn_complete = QPushButton("🏁 Hoàn thành")
+        self.btn_complete.setObjectName("btnComplete")
+        self.btn_complete.clicked.connect(self.complete_sale_action)
+
+        btn_reject = QPushButton("❌ Từ Chối/Hủy")
         btn_reject.setObjectName("btnReject")
         btn_reject.clicked.connect(self.reject_sale_action)
 
         btn_layout.addWidget(btn_refresh)
         btn_layout.addWidget(btn_approve)
+        btn_layout.addWidget(self.btn_complete)
         btn_layout.addWidget(btn_reject)
         layout.addLayout(btn_layout)
 
@@ -719,19 +904,24 @@ class MainWindow(QMainWindow):
         return widget
 
     def refresh_approval_table(self):
-        """Làm mới danh sách đơn chờ duyệt"""
+        """Làm mới danh sách đơn chờ duyệt và đơn đã duyệt"""
         sales = SaleController.get_all_sales()
-        # Lọc ra những đơn pending
-        pending_sales = [s for s in sales if s.status == 'pending']
+        # Lọc ra những đơn pending và approved
+        active_sales = [s for s in sales if s.status in ['pending', 'approved']]
         
         self.approval_table.setRowCount(0)
-        for row, sale in enumerate(pending_sales):
+        for row, sale in enumerate(active_sales):
             self.approval_table.insertRow(row)
             self.approval_table.setItem(row, 0, QTableWidgetItem(str(sale.id)))
             self.approval_table.setItem(row, 1, QTableWidgetItem(sale.sale_date.split('.')[0]))
             self.approval_table.setItem(row, 2, QTableWidgetItem(f"{sale.total_amount:,.0f}đ"))
             self.approval_table.setItem(row, 3, QTableWidgetItem(str(sale.user_id)))
-            self.approval_table.setItem(row, 4, QTableWidgetItem("⏳ Chờ duyệt"))
+            
+            status_text = "⏳ Chờ duyệt" if sale.status == 'pending' else "✅ Đã duyệt"
+            status_item = QTableWidgetItem(status_text)
+            if sale.status == 'approved':
+                status_item.setForeground(QColor(39, 174, 96))
+            self.approval_table.setItem(row, 4, status_item)
 
     def approve_sale_action(self):
         curr_row = self.approval_table.currentRow()
@@ -741,6 +931,26 @@ class MainWindow(QMainWindow):
             
         sale_id = int(self.approval_table.item(curr_row, 0).text())
         success, msg = SaleController.approve_sale(sale_id)
+        if success:
+            QMessageBox.information(self, "Thành công", msg)
+            self.refresh_approval_table()
+        else:
+            QMessageBox.warning(self, "Lỗi", msg)
+
+    def complete_sale_action(self):
+        """Hoàn thành đơn hàng"""
+        curr_row = self.approval_table.currentRow()
+        if curr_row < 0:
+            QMessageBox.warning(self, "Lỗi", "Vui lòng chọn đơn hàng!")
+            return
+            
+        status = self.approval_table.item(curr_row, 4).text()
+        if "Chờ duyệt" in status:
+            QMessageBox.warning(self, "Thông báo", "Đơn hàng này cần được 'Duyệt' trước khi 'Hoàn thành'!")
+            return
+
+        sale_id = int(self.approval_table.item(curr_row, 0).text())
+        success, msg = SaleController.complete_sale_status(sale_id)
         if success:
             QMessageBox.information(self, "Thành công", msg)
             self.refresh_approval_table()
@@ -762,6 +972,267 @@ class MainWindow(QMainWindow):
                 self.refresh_approval_table()
             else:
                 QMessageBox.warning(self, "Lỗi", msg)
+
+    def create_category_tab(self):
+        """Tab quản lý danh mục"""
+        widget = QWidget()
+        layout = QVBoxLayout(widget)
+
+        # Bảng danh mục
+        self.category_table = QTableWidget()
+        self.category_table.setColumnCount(2)
+        self.category_table.setHorizontalHeaderLabels(["ID", "Tên Danh Mục"])
+        self.category_table.horizontalHeader().setSectionResizeMode(QHeaderView.Stretch)
+        layout.addWidget(QLabel("📁 Danh sách danh mục:"))
+        layout.addWidget(self.category_table)
+
+        # Nút điều khiển
+        btn_layout = QHBoxLayout()
+        btn_refresh = QPushButton("🔄 Tải lại")
+        btn_add = QPushButton("➕ Thêm")
+        btn_edit = QPushButton("✏️ Sửa")
+        btn_delete = QPushButton("❌ Xóa")
+
+        btn_refresh.clicked.connect(self.refresh_category_table)
+        btn_add.clicked.connect(self.add_category_dialog)
+        btn_edit.clicked.connect(self.edit_category_dialog)
+        btn_delete.clicked.connect(self.delete_category_dialog)
+
+        btn_layout.addWidget(btn_refresh)
+        btn_layout.addWidget(btn_add)
+        btn_layout.addWidget(btn_edit)
+        btn_layout.addWidget(btn_delete)
+        btn_layout.addStretch()
+
+        layout.addLayout(btn_layout)
+
+        # Tải dữ liệu ban đầu
+        self.refresh_category_table()
+
+        return widget
+
+    def refresh_category_table(self):
+        """Tải lại danh sách danh mục"""
+        categories = CategoryController.get_all_categories()
+        self.category_table.setRowCount(0)
+
+        for row, cat in enumerate(categories):
+            self.category_table.insertRow(row)
+            self.category_table.setItem(row, 0, QTableWidgetItem(str(cat.id)))
+            self.category_table.setItem(row, 1, QTableWidgetItem(cat.name))
+
+        # Cập nhật filter ở tab sản phẩm nếu tồn tại
+        if hasattr(self, 'admin_category_filter'):
+            current_id = self.admin_category_filter.currentData()
+            self.admin_category_filter.blockSignals(True)
+            self.admin_category_filter.clear()
+            self.admin_category_filter.addItem("Tất cả", None)
+            for cat in categories:
+                self.admin_category_filter.addItem(cat.name, cat.id)
+            
+            # Khôi phục lại lựa chọn cũ nếu còn tồn tại
+            index = self.admin_category_filter.findData(current_id)
+            if index >= 0:
+                self.admin_category_filter.setCurrentIndex(index)
+            self.admin_category_filter.blockSignals(False)
+
+    def add_category_dialog(self):
+        """Dialog thêm danh mục"""
+        name, ok = QInputDialog.getText(self, "➕ Thêm danh mục", "Tên danh mục mới:")
+        if ok and name:
+            success, message = CategoryController.add_category(name)
+            if success:
+                QMessageBox.information(self, "Thành công", message)
+                self.refresh_category_table()
+            else:
+                QMessageBox.warning(self, "Lỗi", message)
+
+    def edit_category_dialog(self):
+        """Dialog sửa danh mục"""
+        curr_row = self.category_table.currentRow()
+        if curr_row < 0:
+            QMessageBox.warning(self, "Lỗi", "Vui lòng chọn danh mục!")
+            return
+
+        cat_id = int(self.category_table.item(curr_row, 0).text())
+        old_name = self.category_table.item(curr_row, 1).text()
+
+        new_name, ok = QInputDialog.getText(self, "✏️ Sửa danh mục", "Tên danh mục:", text=old_name)
+        if ok and new_name and new_name != old_name:
+            success, message = CategoryController.update_category(cat_id, new_name)
+            if success:
+                QMessageBox.information(self, "Thành công", message)
+                self.refresh_category_table()
+                self.refresh_product_table()
+            else:
+                QMessageBox.warning(self, "Lỗi", message)
+
+    def delete_category_dialog(self):
+        """Dialog xóa danh mục"""
+        curr_row = self.category_table.currentRow()
+        if curr_row < 0:
+            QMessageBox.warning(self, "Lỗi", "Vui lòng chọn danh mục!")
+            return
+
+        cat_id = int(self.category_table.item(curr_row, 0).text())
+        cat_name = self.category_table.item(curr_row, 1).text()
+
+        reply = QMessageBox.question(
+            self, "Xác nhận",
+            f"Bạn có chắc chắn muốn xóa danh mục '{cat_name}'?\nLưu ý: Không thể xóa nếu có sản phẩm thuộc danh mục này.",
+            QMessageBox.Yes | QMessageBox.No
+        )
+
+        if reply == QMessageBox.Yes:
+            success, message = CategoryController.delete_category(cat_id)
+            if success:
+                QMessageBox.information(self, "Thành công", message)
+                self.refresh_category_table()
+            else:
+                QMessageBox.warning(self, "Lỗi", message)
+
+    def create_invoice_tab(self):
+        """Tab quản lý hóa đơn"""
+        widget = QWidget()
+        layout = QVBoxLayout(widget)
+
+        layout.addWidget(QLabel("🧾 Danh sách hóa đơn bán hàng:"))
+
+        # Bảng hóa đơn
+        self.invoice_table = QTableWidget()
+        self.invoice_table.setColumnCount(7)
+        self.invoice_table.setHorizontalHeaderLabels([
+            "Mã HĐ", "Ngày Bán", "Khách Hàng", "Nhân Viên", "Tổng Tiền", "Giảm Giá", "Trạng Thái"
+        ])
+        self.invoice_table.horizontalHeader().setSectionResizeMode(QHeaderView.Stretch)
+        self.invoice_table.doubleClicked.connect(self.view_invoice_details)
+        layout.addWidget(self.invoice_table)
+
+        # Nút điều khiển
+        btn_layout = QHBoxLayout()
+        btn_refresh = QPushButton("🔄 Tải lại")
+        btn_view = QPushButton("👁️ Xem chi tiết")
+
+        btn_refresh.clicked.connect(self.refresh_invoice_table)
+        btn_view.clicked.connect(self.view_invoice_details)
+
+        btn_layout.addWidget(btn_refresh)
+        btn_layout.addWidget(btn_view)
+        btn_layout.addStretch()
+        layout.addLayout(btn_layout)
+
+        self.refresh_invoice_table()
+        return widget
+
+    def refresh_invoice_table(self):
+        """Tải lại danh sách hóa đơn"""
+        sales = SaleController.get_all_sales()
+        self.invoice_table.setRowCount(0)
+
+        for row, sale in enumerate(sales):
+            self.invoice_table.insertRow(row)
+            
+            # Lấy tên khách hàng
+            customer_name = "Khách vãng lai"
+            if sale.customer_id:
+                from models.customer import CustomerRepository
+                customer = CustomerRepository.get_by_id(sale.customer_id)
+                if customer:
+                    customer_name = customer.name
+
+            # Lấy tên nhân viên
+            employee_name = "N/A"
+            if sale.employee_id:
+                from models.employee import EmployeeRepository
+                emp = EmployeeRepository.get_by_id(sale.employee_id)
+                if emp:
+                    employee_name = emp.name
+            elif sale.user_id:
+                from models.user import UserRepository
+                user = UserRepository.get_by_id(sale.user_id)
+                if user:
+                    employee_name = f"User: {user.username}"
+
+            # Format ngày
+            date_str = sale.sale_date.split('.')[0].replace('T', ' ') if sale.sale_date else "N/A"
+
+            # Map trạng thái
+            status_text = sale.status
+            if status_text == 'pending': status_text = "⏳ Chờ duyệt"
+            elif status_text == 'approved': status_text = "✅ Đã duyệt"
+            elif status_text == 'completed': status_text = "✅ Hoàn thành"
+            elif status_text == 'cancelled': status_text = "❌ Đã hủy"
+
+            self.invoice_table.setItem(row, 0, QTableWidgetItem(str(sale.id)))
+            self.invoice_table.setItem(row, 1, QTableWidgetItem(date_str))
+            self.invoice_table.setItem(row, 2, QTableWidgetItem(customer_name))
+            self.invoice_table.setItem(row, 3, QTableWidgetItem(employee_name))
+            self.invoice_table.setItem(row, 4, QTableWidgetItem(f"{sale.total_amount:,.0f}đ"))
+            self.invoice_table.setItem(row, 5, QTableWidgetItem(f"{sale.discount:,.0f}đ"))
+            self.invoice_table.setItem(row, 6, QTableWidgetItem(status_text))
+
+    def view_invoice_details(self):
+        """Hiển thị chi tiết hóa đơn trong dialog"""
+        curr_row = self.invoice_table.currentRow()
+        if curr_row < 0:
+            QMessageBox.warning(self, "Lỗi", "Vui lòng chọn hóa đơn để xem!")
+            return
+
+        sale_id = int(self.invoice_table.item(curr_row, 0).text())
+        sale = SaleController.get_sale_by_id(sale_id)
+        
+        if not sale:
+            QMessageBox.warning(self, "Lỗi", "Không tìm thấy thông tin hóa đơn!")
+            return
+
+        dialog = QDialog(self)
+        dialog.setWindowTitle(f"📄 Chi tiết hóa đơn #{sale.id}")
+        dialog.setMinimumSize(600, 400)
+        
+        layout = QVBoxLayout(dialog)
+        
+        # Thông tin chung
+        info_layout = QFormLayout()
+        info_layout.addRow("Mã hóa đơn:", QLabel(str(sale.id)))
+        info_layout.addRow("Ngày bán:", QLabel(sale.sale_date.replace('T', ' ').split('.')[0]))
+        
+        # Bảng sản phẩm
+        item_table = QTableWidget()
+        item_table.setColumnCount(4)
+        item_table.setHorizontalHeaderLabels(["Sản phẩm", "Số lượng", "Đơn giá", "Thành tiền"])
+        item_table.horizontalHeader().setSectionResizeMode(QHeaderView.Stretch)
+        
+        total_before_discount = 0
+        for row, item in enumerate(sale.items):
+            item_table.insertRow(row)
+            from models.product import ProductRepository
+            product = ProductRepository.get_by_id(item.product_id)
+            product_name = product.name if product else f"ID {item.product_id}"
+            
+            line_total = item.quantity * item.price
+            total_before_discount += line_total
+            
+            item_table.setItem(row, 0, QTableWidgetItem(product_name))
+            item_table.setItem(row, 1, QTableWidgetItem(str(item.quantity)))
+            item_table.setItem(row, 2, QTableWidgetItem(f"{item.price:,.0f}đ"))
+            item_table.setItem(row, 3, QTableWidgetItem(f"{line_total:,.0f}đ"))
+            
+        layout.addLayout(info_layout)
+        layout.addWidget(item_table)
+        
+        # Tổng kết
+        summary_layout = QVBoxLayout()
+        summary_layout.addWidget(QLabel(f"<b>Tổng tiền hàng:</b> {total_before_discount:,.0f}đ"))
+        summary_layout.addWidget(QLabel(f"<b>Giảm giá:</b> -{sale.discount:,.0f}đ"))
+        summary_layout.addWidget(QLabel(f"<b><font size='4' color='blue'>THÀNH TIỀN: {sale.total_amount:,.0f}đ</font></b>"))
+        summary_layout.setAlignment(Qt.AlignRight)
+        layout.addLayout(summary_layout)
+        
+        btn_close = QPushButton("Đóng")
+        btn_close.clicked.connect(dialog.accept)
+        layout.addWidget(btn_close)
+        
+        dialog.exec()
 
     def create_report_tab(self):
         """Tab báo cáo & thống kê"""
@@ -907,12 +1378,25 @@ class AppController:
         self.login_window.close()
         if user.role == 'user':
             self.main_window = StoreWindow(user)
+            self.main_window.logout_requested.connect(self.handle_logout)
             self.main_window.show()
             return
-        self.login_window.close()
+        
         self.main_window = MainWindow()
+        self.main_window.logout_requested.connect(self.handle_logout)
         self.main_window.statusBar.showMessage(f"Xin chào, {user.full_name} ({user.role})")
         self.main_window.show()
+
+    def handle_logout(self):
+        """Xử lý đăng xuất"""
+        if self.main_window:
+            self.main_window.close()
+            self.main_window = None
+        
+        # Khởi tạo lại login window
+        self.login_window = LoginWindow()
+        self.login_window.login_successful.connect(self.show_main_window)
+        self.login_window.show()
 
 def main():
     """Hàm chính"""

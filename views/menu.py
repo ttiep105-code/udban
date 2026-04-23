@@ -9,7 +9,7 @@ from controllers.inventory_controller import InventoryController
 from controllers.customer_controller import CustomerController
 from controllers.sale_controller import SaleController
 from controllers.report_controller import ReportController
-from utils.constants import CATEGORIES
+from controllers.category_controller import CategoryController
 
 
 class Menu:
@@ -96,8 +96,9 @@ class Menu:
         Menu.print_header("➕ THÊM SẢN PHẨM MỚI")
 
         print("Danh mục sản phẩm:")
-        for cat_id, cat_name in CATEGORIES.items():
-            print(f"  {cat_id}. {cat_name}")
+        categories = CategoryController.get_all_categories()
+        for cat in categories:
+            print(f"  {cat.id}. {cat.name}")
 
         name = input("\nTên sản phẩm: ").strip()
         category = input("Danh mục (ID): ").strip()
@@ -131,7 +132,8 @@ class Menu:
 
             print(f"\nThông tin hiện tại:")
             print(f"Tên: {product.name}")
-            print(f"Danh mục: {CATEGORIES.get(product.category)}")
+            category_obj = CategoryController.get_category_by_id(product.category)
+            print(f"Danh mục: {category_obj.name if category_obj else 'Khác'}")
             print(f"Giá nhập: {product.buy_price}")
             print(f"Giá bán: {product.sell_price}")
             print(f"Hạn sử dụng: {product.expiry_date}")

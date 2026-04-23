@@ -22,9 +22,21 @@ class UserController:
             return False, "Tên đăng nhập đã tồn tại!"
 
         hashed_pw = UserController._hash_password(password)
-        new_user = User(id=None, username=username, password=hashed_pw, full_name=full_name)
         
         try:
+            # 1. Tạo Customer trước để lấy customer_id
+            from models.customer import Customer, CustomerRepository
+            new_customer = Customer(id=None, name=full_name, phone="")
+            new_customer = CustomerRepository.add(new_customer)
+            
+            # 2. Tạo User và liên kết với customer_id
+            new_user = User(
+                id=None, 
+                username=username, 
+                password=hashed_pw, 
+                full_name=full_name,
+                customer_id=new_customer.id
+            )
             UserRepository.add(new_user)
             return True, "Đăng ký thành công!"
         except Exception as e:

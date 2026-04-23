@@ -48,6 +48,14 @@ class InventoryRepository:
         return [InventoryItem.from_dict(row) for row in rows]
 
     @staticmethod
+    def get_by_id(inventory_id):
+        """Lấy mục kho theo ID"""
+        rows = db.fetch_all("SELECT * FROM inventory WHERE id = %s", (inventory_id,))
+        if rows:
+            return InventoryItem.from_dict(rows[0])
+        return None
+
+    @staticmethod
     def get_by_product_id(product_id):
         """Lấy kho theo ID sản phẩm"""
         rows = db.fetch_all("SELECT * FROM inventory WHERE product_id = %s", (product_id,))
@@ -86,6 +94,11 @@ class InventoryRepository:
         """
         params = (inventory_item.product_id, inventory_item.quantity, inventory_item.entry_date, inventory_item.expiry_date, inventory_item.id)
         db.execute_query(query, params)
+
+    @staticmethod
+    def delete(inventory_id):
+        """Xóa mục kho"""
+        db.execute_query("DELETE FROM inventory WHERE id = %s", (inventory_id,))
 
     @staticmethod
     def deduct(product_id, quantity):

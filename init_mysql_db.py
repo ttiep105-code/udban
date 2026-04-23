@@ -16,12 +16,20 @@ def init_database():
         cursor.execute("CREATE DATABASE IF NOT EXISTS store_db CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci")
         cursor.execute("USE store_db")
 
+        # 1.5. Tạo bảng categories
+        cursor.execute("""
+        CREATE TABLE IF NOT EXISTS categories (
+            id INT AUTO_INCREMENT PRIMARY KEY,
+            name VARCHAR(100) NOT NULL
+        )
+        """)
+
         # 2. Tạo bảng products
         cursor.execute("""
         CREATE TABLE IF NOT EXISTS products (
             id INT AUTO_INCREMENT PRIMARY KEY,
             name VARCHAR(255) NOT NULL,
-            category VARCHAR(50),
+            category INT,
             buy_price DOUBLE DEFAULT 0,
             sell_price DOUBLE DEFAULT 0,
             expiry_date VARCHAR(50),
@@ -99,6 +107,7 @@ def init_database():
             password VARCHAR(255) NOT NULL,
             full_name VARCHAR(255) NOT NULL,
             role VARCHAR(50) DEFAULT 'admin',
+            customer_id INT,
             created_date VARCHAR(50)
         )
         """)

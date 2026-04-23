@@ -35,8 +35,16 @@ class SaleController:
                 items.append(sale_item)
                 total_amount += product.sell_price * quantity
 
-            # Áp dụng giảm giá
-            total_amount = max(0, total_amount - discount)
+            # Kiểm tra điểm tích lũy nếu có sử dụng
+            if customer_id and points_used > 0:
+                customer = CustomerRepository.get_by_id(customer_id)
+                if not customer or customer.points < points_used:
+                    return False, f"✗ Bạn không đủ điểm để sử dụng! (Hiện có: {customer.points if customer else 0})"
+
+            # Áp dụng giảm giá (bao gồm cả điểm đổi ra tiền, ví dụ 1 điểm = 1.000đ)
+            point_discount = points_used * 1000
+            final_discount = discount + point_discount
+            total_amount = max(0, total_amount - final_discount)
 
             # Tạo hóa đơn
             sale = Sale(
@@ -45,7 +53,7 @@ class SaleController:
                 items=items,
                 customer_id=customer_id,
                 employee_id=employee_id,
-                discount=discount,
+                discount=final_discount,
                 points_used=points_used,
                 total_amount=total_amount,
                 user_id=user_id,
@@ -60,10 +68,16 @@ class SaleController:
             if customer_id:
                 customer = CustomerRepository.get_by_id(customer_id)
                 if customer:
-                    customer.total_spent += total_amount
-                    # Tích điểm: 1 điểm = 10,000đ
-                    points_earned = int(total_amount // 10000)
-                    customer.points += points_earned
+                    # 1. Trừ điểm đã dùng (Luôn trừ ngay lập tức để tránh dùng vô hạn)
+                    customer.points -= points_used
+                    
+                    # 2. Nếu là đơn hàng hoàn thành ngay (tại quầy) thì mới cộng điểm và doanh thu luôn
+                    if status == 'completed':
+                        customer.total_spent += total_amount
+                        # Tích điểm mới: 1 điểm = 10,000đ giá trị thanh toán
+                        points_earned = int(total_amount // 10000)
+                        customer.points += points_earned
+                        
                     CustomerRepository.update(customer)
 
             # Lưu hóa đơn
@@ -77,14 +91,38 @@ class SaleController:
     def approve_sale(sale_id):
         """Duyệt đơn hàng"""
         try:
+            sale = SaleRepository.get_by_id(sale_id)
+            if not sale:
+                return False, "Hóa đơn không tồn tại!"
+            
+            # Chỉ xử lý cộng điểm/doanh thu nếu đơn đang ở trạng thái 'pending'
+            if sale.status == 'pending':
+                if sale.customer_id:
+                    customer = CustomerRepository.get_by_id(sale.customer_id)
+                    if customer:
+                        # Cộng doanh thu và điểm thưởng khi duyệt đơn
+                        customer.total_spent += sale.total_amount
+                        points_earned = int(sale.total_amount // 10000)
+                        customer.points += points_earned
+                        CustomerRepository.update(customer)
+            
             SaleRepository.update_status(sale_id, 'approved')
             return True, f"✓ Đã duyệt đơn hàng {sale_id}!"
         except Exception as e:
             return False, f"✗ Lỗi duyệt đơn: {str(e)}"
 
     @staticmethod
+    def complete_sale_status(sale_id):
+        """Hoàn thành đơn hàng (Sau khi đã duyệt)"""
+        try:
+            SaleRepository.update_status(sale_id, 'completed')
+            return True, f"✓ Đơn hàng {sale_id} đã hoàn thành!"
+        except Exception as e:
+            return False, f"✗ Lỗi hoàn thành đơn: {str(e)}"
+
+    @staticmethod
     def cancel_sale(sale_id):
-        """Từ chối đơn hàng và hoàn lại kho"""
+        """Từ chối đơn hàng và hoàn lại kho/điểm"""
         try:
             sale = SaleRepository.get_by_id(sale_id)
             if not sale:
@@ -92,12 +130,19 @@ class SaleController:
             if sale.status == 'cancelled':
                 return False, "Đơn hàng đã bị hủy trước đó!"
             
-            # Hoàn lại số lượng vào kho
+            # 1. Hoàn lại số lượng vào kho
             for item in sale.items:
                 InventoryController.deduct_inventory(item.product_id, -item.quantity) # truyền số âm để cộng lại
+            
+            # 2. Hoàn lại điểm nếu khách đã sử dụng trong đơn này
+            if sale.points_used > 0 and sale.customer_id:
+                customer = CustomerRepository.get_by_id(sale.customer_id)
+                if customer:
+                    customer.points += sale.points_used
+                    CustomerRepository.update(customer)
                 
             SaleRepository.update_status(sale_id, 'cancelled')
-            return True, f"✓ Đã từ chối đơn hàng {sale_id} và hoàn kho!"
+            return True, f"✓ Đã từ chối đơn hàng {sale_id} và hoàn kho/điểm!"
         except Exception as e:
             return False, f"✗ Lỗi từ chối đơn: {str(e)}"
 

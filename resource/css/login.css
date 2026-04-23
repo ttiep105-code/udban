@@ -14,13 +14,13 @@ QWidget {
 #mainTitle {
     font-size: 26px;
     font-weight: bold;
-    color: white;
+    color: black;
     margin-top: 20px;
 }
 
 #subTitle {
     font-size: 16px;
-    color: #fffaf0;
+    color: black;
     margin-bottom: 20px;
 }
 

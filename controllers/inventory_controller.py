@@ -30,6 +30,33 @@ class InventoryController:
             return False, f"✗ Lỗi: {str(e)}"
 
     @staticmethod
+    def update_inventory(inventory_id, product_id, quantity, entry_date, expiry_date):
+        """Cập nhật mục kho"""
+        try:
+            item = InventoryRepository.get_by_id(inventory_id)
+            if not item:
+                return False, "✗ Không tìm thấy mục kho"
+            
+            item.product_id = product_id
+            item.quantity = quantity
+            item.entry_date = entry_date
+            item.expiry_date = expiry_date
+            
+            InventoryRepository.update(item)
+            return True, "✓ Cập nhật kho thành công!"
+        except Exception as e:
+            return False, f"✗ Lỗi: {str(e)}"
+
+    @staticmethod
+    def delete_inventory(inventory_id):
+        """Xóa mục kho"""
+        try:
+            InventoryRepository.delete(inventory_id)
+            return True, "✓ Xóa mục kho thành công!"
+        except Exception as e:
+            return False, f"✗ Lỗi: {str(e)}"
+
+    @staticmethod
     def deduct_inventory(product_id, quantity):
         """Trừ hàng khi bán"""
         try:

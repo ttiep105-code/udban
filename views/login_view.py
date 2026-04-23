@@ -34,7 +34,7 @@ class LoginWindow(QWidget):
         header.setFixedHeight(150)
         header_layout = QVBoxLayout(header)
         
-        title = QLabel("🍩 VĂN PHÒNG ĐỒ ĂN VẶT 🍩")
+        title = QLabel(" Đồ ăn vặt online ")
         title.setObjectName("mainTitle")
         title.setAlignment(Qt.AlignCenter)
         header_layout.addWidget(title)
